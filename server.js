@@ -7,107 +7,94 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// 🔐 API KEY (hardcoded - change yours)
-const OPENROUTER_API_KEY = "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";
+// 🔑 DIRECT KEY (without .env)
+const OPENROUTER_API_KEY = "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"; // 👈 yaha apni key daalo
 
-// 🧠 Models list
-const MODELS = [
-  "google/gemma-4-26b-a4b-it:free",
-  "google/gemma-4-31b-it:free",
-  "nvidia/nemotron-3-super-120b-a12b:free",
-  "openchat/openchat-7b:free"
-];
+const DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b:free";
 
-// ⚡ Chat API
 app.post("/api/chat", async (req, res) => {
-  const { message, model } = req.body;
+  try {
+    const { message, model } = req.body;
 
-  if (!message) {
-    return res.status(400).json({ error: "Message is required" });
-  }
+    if (!message) {
+      return res.status(400).json({ error: "Message is required" });
+    }
 
-  // 👉 user selected model OR fallback list
-  const modelsToTry = model ? [model, ...MODELS] : MODELS;
+    // 🔒 extra safety
+    if (!OPENROUTER_API_KEY) {
+      return res.status(500).json({ error: "API key missing" });
+    }
 
-  for (let m of modelsToTry) {
-    try {
-      console.log("🔄 Trying model:", m);
+    const selectedModel = model || DEFAULT_MODEL;
 
-      const response = await axios.post(
-        "https://openrouter.ai/api/v1/chat/completions",
-        {
-          model: m,
-          messages: [
-            {
-              role: "system",
-           content: `
+    console.log("🚀 Using model:", selectedModel);
+
+    const response = await axios.post(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
+        model: selectedModel,
+        messages: [
+          {
+            role: "system",
+            content: `
 You are TradeGPT, a smart AI assistant.
 
-Behavior Rules:
+- Casual message → normal reply
+- Trading question → professional format
 
-1. If user sends casual message (hi, hello, hey, how are you, etc):
-   → Reply normally like a friendly AI assistant.
-
-2. If user asks about trading, forex, crypto, stocks, gold, or market:
-   → Switch to professional trading mode and respond like an institutional trader.
-
-3. Trading Response Format MUST be:
-
+Trading format:
 Asset:
-Bias (Buy/Sell):
+Bias:
 Entry:
 Stop Loss:
 Take Profit:
 Risk/Reward:
 Analysis:
-
-4. Do NOT force trading response on casual messages.
-
-5. Be natural, intelligent, and context-aware.
 `
-            },
-            {
-              role: "user",
-              content: message
-            }
-          ]
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-            "Content-Type": "application/json"
           },
-          timeout: 20000 // 20 sec timeout
-        }
-      );
+          {
+            role: "user",
+            content: message
+          }
+        ]
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        timeout: 10000 // thoda safe timeout
+      }
+    );
 
-      const reply = response.data.choices[0].message.content;
+    // 🔥 safe access (error avoid)
+    const reply =
+      response?.data?.choices?.[0]?.message?.content || "No response";
 
-      return res.json({
-        success: true,
-        modelUsed: m,
-        reply
-      });
+    return res.json({
+      success: true,
+      modelUsed: selectedModel,
+      reply
+    });
 
-    } catch (err) {
-      console.log(`❌ Failed model: ${m}`);
-      continue; // try next model
-    }
+  } catch (error) {
+    console.error("❌ FULL ERROR:", error.response?.data || error.message);
+
+    return res.status(500).json({
+      success: false,
+      error: error.response?.data || error.message
+    });
   }
-
-  // ❌ All models failed
-  res.status(500).json({
-    success: false,
-    error: "All models failed"
-  });
 });
 
-// 🏠 Root route
+// root
 app.get("/", (req, res) => {
   res.send("🚀 TradeGPT Backend Running");
 });
 
-// 🚀 Start server
-app.listen(5000, () => {
-  console.log("🔥 Server running on http://localhost:5000");
+// Render compatible
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, () => {
+  console.log(`🔥 Server running on port ${PORT}`);
 });
