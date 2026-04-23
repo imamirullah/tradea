@@ -10,7 +10,7 @@ app.use(express.json());
 // 🔑 DIRECT KEY (without .env)
 const OPENROUTER_API_KEY = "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"; // 👈 yaha apni key daalo
 
-const DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b:free";
+const DEFAULT_MODEL = "openchat/openchat-7b:free";
 
 app.post("/api/chat", async (req, res) => {
   try {
